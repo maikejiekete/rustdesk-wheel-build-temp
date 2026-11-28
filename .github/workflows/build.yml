@@ -44,6 +44,7 @@ jobs:
           ref: ${{ steps.upstream.outputs.sha }}
           path: rustdesk
           fetch-depth: 1
+          submodules: recursive
 
       - name: Apply wheel-only patch
         shell: bash
