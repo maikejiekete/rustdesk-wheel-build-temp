@@ -1,0 +1,219 @@
+From 0000000000000000000000000000000000000001 Mon Sep 17 00:00:00 2001
+From: DualLink wheel-only fork <noreply@localhost>
+Date: Sat, 28 Nov 2026 12:00:00 +0800
+Subject: [PATCH] Android: package a compact wheel-only client
+
+Keep only the virtual wheel, shrink it from 50x162dp to 36x116dp, and
+hide the virtual left/right buttons and joystick.
+
+Also use the com.duallink.rustdesk application id and a distinct label
+so this build can coexist with the official RustDesk app.
+
+This is a frontend-only change: no Rust FFI or translation changes.
+---
+
+diff --git a/flutter/lib/mobile/widgets/floating_mouse_widgets.dart b/flutter/lib/mobile/widgets/floating_mouse_widgets.dart
+index 7228244f7e9b2cdf6820c1e389f1ebec81497df8..1eab3b33fcae40c5cce121577084efe1298e22f4 100644
+--- a/flutter/lib/mobile/widgets/floating_mouse_widgets.dart
++++ b/flutter/lib/mobile/widgets/floating_mouse_widgets.dart
+@@ -19,6 +19,10 @@
+ const double _kSpaceToHorizontalEdge = 25;
+ const double _wheelWidth = 50;
+ const double _wheelHeight = 162;
++// Wheel-only fork: keep only a compact wheel, hide L/R buttons and joystick.
++const bool _kWheelOnly = true;
++const double _kCompactWheelWidth = 36;
++const double _kCompactWheelHeight = 116;
+ // Used for the left/right button widgets
+ const double _kSpaceToVerticalEdge = 15;
+ const double _kSpaceBetweenLeftRightButtons = 40;
+@@ -81,22 +85,25 @@
+         FloatingWheel(
+           inputModel: _inputModel,
+           cursorModel: _cursorModel,
++          compact: _kWheelOnly,
+         ),
+-        if (virtualMouseMode.showVirtualJoystick)
++        if (!_kWheelOnly && virtualMouseMode.showVirtualJoystick)
+           VirtualJoystick(
+             cursorModel: _cursorModel,
+             inputModel: _inputModel,
+           ),
+-        FloatingLeftRightButton(
+-          isLeft: true,
+-          inputModel: _inputModel,
+-          cursorModel: _cursorModel,
+-        ),
+-        FloatingLeftRightButton(
+-          isLeft: false,
+-          inputModel: _inputModel,
+-          cursorModel: _cursorModel,
+-        ),
++        if (!_kWheelOnly) ...[
++          FloatingLeftRightButton(
++            isLeft: true,
++            inputModel: _inputModel,
++            cursorModel: _cursorModel,
++          ),
++          FloatingLeftRightButton(
++            isLeft: false,
++            inputModel: _inputModel,
++            cursorModel: _cursorModel,
++          ),
++        ],
+       ],
+     );
+   }
+@@ -105,8 +112,12 @@
+ class FloatingWheel extends StatefulWidget {
+   final InputModel inputModel;
+   final CursorModel cursorModel;
++  final bool compact;
+   const FloatingWheel(
+-      {super.key, required this.inputModel, required this.cursorModel});
++      {super.key,
++      required this.inputModel,
++      required this.cursorModel,
++      this.compact = false});
+ 
+   @override
+   State<FloatingWheel> createState() => _FloatingWheelState();
+@@ -117,6 +128,13 @@
+   bool _isInitialized = false;
+   Rect? _lastBlockedRect;
+ 
++  double get _actualWheelWidth =>
++      widget.compact ? _kCompactWheelWidth : _wheelWidth;
++  double get _actualWheelHeight =>
++      widget.compact ? _kCompactWheelHeight : _wheelHeight;
++  double get _buttonHeight => widget.compact ? 36 : 55;
++  double get _midHeight => widget.compact ? 44 : 52;
++
+   bool _isUpDown = false;
+   bool _isMidDown = false;
+   bool _isDownDown = false;
+@@ -140,8 +158,8 @@
+     final size = MediaQuery.of(context).size;
+     setState(() {
+       _position = Offset(
+-        size.width - _wheelWidth - _kSpaceToHorizontalEdge,
+-        (size.height - _wheelHeight) / 2,
++        size.width - _actualWheelWidth - _kSpaceToHorizontalEdge,
++        (size.height - _actualWheelHeight) / 2,
+       );
+       _isInitialized = true;
+     });
+@@ -154,8 +172,8 @@
+     if (_lastBlockedRect != null) {
+       _cursorModel.removeBlockedRect(_lastBlockedRect!);
+     }
+-    final newRect =
+-        Rect.fromLTWH(_position.dx, _position.dy, _wheelWidth, _wheelHeight);
++    final newRect = Rect.fromLTWH(
++        _position.dx, _position.dy, _actualWheelWidth, _actualWheelHeight);
+     _cursorModel.addBlockedRect(newRect);
+     _lastBlockedRect = newRect;
+   }
+@@ -192,8 +210,8 @@
+       onPointerUp: onPointerUp,
+       onPointerCancel: onPointerCancel,
+       child: Container(
+-        width: _wheelWidth,
+-        height: 55,
++        width: _actualWheelWidth,
++        height: _buttonHeight,
+         alignment: Alignment.center,
+         decoration: BoxDecoration(
+           color: _kDefaultColor,
+@@ -202,7 +220,8 @@
+               width: 1),
+           borderRadius: borderRadius,
+         ),
+-        child: Icon(iconData, color: _kDefaultBorderColor, size: 32),
++        child: Icon(iconData,
++            color: _kDefaultBorderColor, size: widget.compact ? 24 : 32),
+       ),
+     );
+   }
+@@ -221,8 +240,8 @@
+ 
+   Widget _buildWidget(BuildContext context) {
+     return Container(
+-      width: _wheelWidth,
+-      height: _wheelHeight,
++      width: _actualWheelWidth,
++      height: _actualWheelHeight,
+       child: Column(
+         children: [
+           _buildUpDownButton(
+@@ -245,7 +264,8 @@
+               _stopScrollTimer();
+             },
+             () => _isUpDown,
+-            BorderRadius.vertical(top: Radius.circular(_wheelWidth * 0.5)),
++            BorderRadius.vertical(
++                top: Radius.circular(_actualWheelWidth * 0.5)),
+             Icons.keyboard_arrow_up,
+           ),
+           Listener(
+@@ -268,8 +288,8 @@
+               _inputModel.tapUp(MouseButtons.wheel);
+             },
+             child: Container(
+-              width: _wheelWidth,
+-              height: 52,
++              width: _actualWheelWidth,
++              height: _midHeight,
+               decoration: BoxDecoration(
+                 color: _kDefaultColor,
+                 border: Border.symmetric(
+@@ -280,26 +300,26 @@
+               ),
+               child: Center(
+                 child: Container(
+-                  width: _wheelWidth - 10,
+-                  height: _wheelWidth - 10,
++                  width: _actualWheelWidth - 10,
++                  height: _actualWheelWidth - 10,
+                   child: Center(
+                     child: Column(
+                       mainAxisSize: MainAxisSize.min,
+                       children: [
+                         Container(
+-                          width: 18,
++                          width: widget.compact ? 14 : 18,
+                           height: 2,
+                           color: _kDefaultBorderColor,
+                         ),
+-                        SizedBox(height: 6),
++                        SizedBox(height: widget.compact ? 4 : 6),
+                         Container(
+-                          width: 24,
++                          width: widget.compact ? 18 : 24,
+                           height: 2,
+                           color: _kDefaultBorderColor,
+                         ),
+-                        SizedBox(height: 6),
++                        SizedBox(height: widget.compact ? 4 : 6),
+                         Container(
+-                          width: 18,
++                          width: widget.compact ? 14 : 18,
+                           height: 2,
+                           color: _kDefaultBorderColor,
+                         ),
+@@ -330,7 +350,8 @@
+               _stopScrollTimer();
+             },
+             () => _isDownDown,
+-            BorderRadius.vertical(bottom: Radius.circular(_wheelWidth * 0.5)),
++            BorderRadius.vertical(
++                bottom: Radius.circular(_actualWheelWidth * 0.5)),
+             Icons.keyboard_arrow_down,
+           ),
+         ],
+@@ -338,6 +359,6 @@
+             color: _kDefaultBorderColor, size: 32),
+       ),
+     );
+   }
+ }
