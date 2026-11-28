@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-wheel-only
@@ -127,17 +127,37 @@ jobs:
         run: flutter pub get
 
       - name: Generate Dart bridge
+        id: bridge
+        continue-on-error: true
         shell: bash
         working-directory: rustdesk
         run: |
-          set -euo pipefail
+          set -o pipefail
           ~/.cargo/bin/flutter_rust_bridge_codegen \
             --rust-input ./src/flutter_ffi.rs \
             --dart-output ./flutter/lib/generated_bridge.dart \
-            --c-output ./flutter/macos/Runner/bridge_generated.h
+            --c-output ./flutter/macos/Runner/bridge_generated.h 2>&1 | tee bridge.log
           cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
 
+      - name: Report bridge failure
+        if: steps.bridge.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const logPath = 'rustdesk/bridge.log';
+            const log = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '(no bridge.log)';
+            const body = 'Bridge generation failed. Log tail:\n\n```\n' + log.slice(-50000) + '\n```';
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha,
+              body
+            });
+            core.setFailed('Bridge generation failed; log posted as commit comment.');
+
       - name: Download official APKs and extract native libraries
+        if: steps.bridge.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -162,6 +182,7 @@ jobs:
           fetch_libs "${{ steps.upstream.outputs.asset_x64 }}" "x86_64"
 
       - name: Generate temporary signing key
+        if: steps.bridge.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -180,6 +201,7 @@ jobs:
           keytool -list -keystore "$KEYSTORE" -storepass buildtemp >/dev/null
 
       - name: Build release APKs
+        if: steps.bridge.outcome == 'success'
         shell: bash
         working-directory: rustdesk/flutter
         run: |
@@ -188,6 +210,7 @@ jobs:
           ls -lh build/app/outputs/flutter-apk/
 
       - name: Verify APKs
+        if: steps.bridge.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -201,6 +224,7 @@ jobs:
           cp rustdesk/flutter/build/app/outputs/flutter-apk/app-x86_64-release.apk "rustdesk-wheel-only-${{ steps.upstream.outputs.tag }}-x86_64.apk"
 
       - name: Upload APKs
+        if: steps.bridge.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: rustdesk-wheel-only
