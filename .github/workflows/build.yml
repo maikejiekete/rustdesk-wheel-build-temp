@@ -103,6 +103,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.75.0"
+          components: "rustfmt"
 
       - name: Cache flutter_rust_bridge tools
         id: frb-cache
