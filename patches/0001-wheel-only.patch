@@ -211,9 +211,29 @@ index 7228244f7e9b2cdf6820c1e389f1ebec81497df8..1eab3b33fcae40c5cce121577084efe1
              Icons.keyboard_arrow_down,
            ),
          ],
-@@ -338,6 +359,6 @@
-             color: _kDefaultBorderColor, size: 32),
-       ),
-     );
-   }
- }
+diff --git a/flutter/android/app/build.gradle b/flutter/android/app/build.gradle
+index 07f029cf5404fe0cdfc78c0344885da5b12697b2..1d231f60dccb4209eb16ef6779d0c74ee406fe9c 100644
+--- a/flutter/android/app/build.gradle
++++ b/flutter/android/app/build.gradle
+@@ -99,7 +99,7 @@
+ 
+     defaultConfig {
+         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+-        applicationId "com.carriez.flutter_hbb"
++        applicationId "com.duallink.rustdesk"
+         minSdkVersion 22
+         targetSdkVersion 36
+         versionCode flutterVersionCode.toInteger()
+diff --git a/flutter/android/app/src/main/AndroidManifest.xml b/flutter/android/app/src/main/AndroidManifest.xml
+index e078818469464c14af0f7b3af2341c7816efeeaa..3ca3a0f7932fed1ea473926d64e433c532b27508 100644
+--- a/flutter/android/app/src/main/AndroidManifest.xml
++++ b/flutter/android/app/src/main/AndroidManifest.xml
+@@ -29,7 +29,7 @@
+     <application
+         android:name=".MainApplication"
+         android:icon="@mipmap/ic_launcher"
+-        android:label="RustDesk"
++        android:label="RustDesk 滚轮版"
+         android:roundIcon="@mipmap/ic_launcher"
+         android:supportsRtl="true">
+ 
